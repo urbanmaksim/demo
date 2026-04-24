@@ -8,9 +8,9 @@ export async function POST(request: Request) {
 
   const user = await verifyCredentials(email, password);
   if (!user) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    return NextResponse.redirect(new URL('/login', request.url), 303);
   }
 
   await signIn(user);
-  return NextResponse.redirect(new URL('/dashboard', request.url));
+  return NextResponse.redirect(new URL('/dashboard', request.url), 303);
 }

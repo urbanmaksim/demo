@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/status-badge';
 
 export default async function TaskDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireAuth();
+  await requireAuth();
   const task = await prisma.task.findUnique({ where: { id }, include: { assignedTo: true } });
   if (!task) return <div>Nerasta</div>;
 
@@ -15,9 +15,10 @@ export default async function TaskDetail({ params }: { params: Promise<{ id: str
 
   async function done() {
     'use server';
+    const user = await requireAuth();
     const old = await prisma.task.findUnique({ where: { id } });
     const updated = await prisma.task.update({ where: { id }, data: { status: 'DONE', completedAt: new Date() } });
-    await logAudit({ userId: session.userId, action: 'TASK_DONE', entityType: 'TASK', entityId: id, oldValue: old, newValue: updated });
+    await logAudit({ userId: user.userId, action: 'TASK_DONE', entityType: 'TASK', entityId: id, oldValue: old, newValue: updated });
     redirect(`/tasks/${id}`);
   }
 

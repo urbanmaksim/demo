@@ -32,6 +32,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   async function quickUpdate(formData: FormData) {
     'use server';
+    await requireAuth();
     const id = String(formData.get('id'));
     const status = String(formData.get('status')) as any;
     await prisma.task.update({ where: { id }, data: { status, completedAt: status === 'DONE' ? new Date() : null } });

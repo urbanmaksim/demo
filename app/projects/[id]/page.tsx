@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/status-badge';
 
 export default async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireAuth();
+  await requireAuth();
   const project = await prisma.project.findUnique({
     where: { id },
     include: {
@@ -18,7 +18,6 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
   });
   if (!project) return <div>Nerasta</div>;
 
-  const users = await prisma.user.findMany({ where: { active: true } });
   const comments = await prisma.comment.findMany({ where: { entityType: 'PROJECT', entityId: id }, include: { author: true } });
   const audits = await prisma.auditLog.findMany({ where: { entityType: 'PROJECT', entityId: id }, orderBy: { createdAt: 'desc' }, take: 20 });
   const totalMinutes = project.projectParts.reduce((acc, p) => acc + p.actualMinutes, 0);
@@ -47,6 +46,7 @@ export default async function ProjectDetail({ params }: { params: Promise<{ id: 
 
   async function stopTimer(formData: FormData) {
     'use server';
+    await requireAuth();
     const partId = String(formData.get('partId'));
     const entry = await prisma.timeEntry.findFirst({ where: { projectPartId: partId, stoppedAt: null }, orderBy: { startedAt: 'desc' } });
     if (entry) {
