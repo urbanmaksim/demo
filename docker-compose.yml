@@ -1,0 +1,31 @@
+version: '3.9'
+services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_DB: primdesk
+      POSTGRES_USER: prim
+      POSTGRES_PASSWORD: prim
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://prim:prim@db:5432/primdesk?schema=public
+      JWT_SECRET: change-me
+      NODE_ENV: development
+    ports:
+      - '3000:3000'
+    command: sh -c "npm install && npx prisma migrate dev --name init && npx prisma db seed && npm run dev"
+    volumes:
+      - .:/app
+      - /app/node_modules
+
+volumes:
+  pgdata:
