@@ -23,15 +23,18 @@ export async function signIn(user: User) {
     JWT_SECRET,
     { expiresIn: '7d' }
   );
-  cookies().set(COOKIE_NAME, token, { httpOnly: true, sameSite: 'lax', path: '/' });
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, token, { httpOnly: true, sameSite: 'lax', path: '/' });
 }
 
 export async function signOut() {
-  cookies().delete(COOKIE_NAME);
+  const cookieStore = await cookies();
+  cookieStore.delete(COOKIE_NAME);
 }
 
 export async function getSession() {
-  const token = cookies().get(COOKIE_NAME)?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
   try {
     return jwt.verify(token, JWT_SECRET) as SessionPayload;
