@@ -1,28 +1,43 @@
+import { Priority, Prisma, TaskStatus } from '@prisma/client';
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { StatusBadge } from '@/components/status-badge';
 import { redirect } from 'next/navigation';
 
+const taskStatusValues: TaskStatus[] = ['NEW', 'IN_PROGRESS', 'WAITING', 'DONE', 'CANCELLED'];
+const priorityValues: Priority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+
+function parseEnum<T extends string>(value: string | undefined, allowed: readonly T[]): T | undefined {
+  return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
+
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireAuth();
   const params = await searchParams;
   const now = new Date();
 
-  const tabWhere = {
-    my: { assignedToId: session.userId },
-    created: { createdById: session.userId },
-    overdue: { dueDate: { lt: now }, status: { not: 'DONE' as const } },
-    done: { status: 'DONE' as const },
-    all: {}
-  }[params.tab || 'my'] as object;
+  const tab = params.tab ?? 'my';
+  const tabWhere: Prisma.TaskWhereInput =
+    tab === 'created'
+      ? { createdById: session.userId }
+      : tab === 'overdue'
+        ? { dueDate: { lt: now }, status: { not: 'DONE' } }
+        : tab === 'done'
+          ? { status: 'DONE' }
+          : tab === 'all'
+            ? {}
+            : { assignedToId: session.userId };
+
+  const status = parseEnum(params.status, taskStatusValues);
+  const priority = parseEnum(params.priority, priorityValues);
 
   const tasks = await prisma.task.findMany({
     where: {
       ...tabWhere,
-      status: (params.status as any) || undefined,
-      assignedToId: params.assignedToId || undefined,
-      priority: (params.priority as any) || undefined,
+      status,
+      assignedToId: params.assignedToId || tabWhere.assignedToId,
+      priority,
       dueDate: params.dueDate ? { lte: new Date(params.dueDate) } : undefined
     },
     include: { assignedTo: true },
@@ -34,8 +49,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     'use server';
     await requireAuth();
     const id = String(formData.get('id'));
-    const status = String(formData.get('status')) as any;
-    await prisma.task.update({ where: { id }, data: { status, completedAt: status === 'DONE' ? new Date() : null } });
+    const rawStatus = String(formData.get('status') ?? 'NEW');
+    const nextStatus = parseEnum(rawStatus, taskStatusValues) ?? 'NEW';
+
+    await prisma.task.update({
+      where: { id },
+      data: {
+        status: nextStatus,
+        completedAt: nextStatus === 'DONE' ? new Date() : null
+      }
+    });
     redirect('/tasks');
   }
 
@@ -45,10 +68,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         <h1 className="text-2xl font-semibold">Užduotys</h1>
         <Link href="/tasks/new" className="rounded bg-slate-900 text-white px-3 py-2">Nauja užduotis</Link>
       </div>
-      <div className="flex gap-2">{['my','created','overdue','done','all'].map((tab)=><Link key={tab} href={`/tasks?tab=${tab}`} className="px-3 py-1 rounded bg-white border">{tab}</Link>)}</div>
+      <div className="flex gap-2">{['my', 'created', 'overdue', 'done', 'all'].map((tabName) => <Link key={tabName} href={`/tasks?tab=${tabName}`} className="px-3 py-1 rounded bg-white border">{tabName}</Link>)}</div>
       <form className="card grid md:grid-cols-5 gap-2">
         <select name="status" className="border rounded p-2"><option value="">Būsena</option><option>NEW</option><option>IN_PROGRESS</option><option>WAITING</option><option>DONE</option></select>
-        <select name="assignedToId" className="border rounded p-2"><option value="">Priskirta</option>{users.map((u)=><option key={u.id} value={u.id}>{u.name}</option>)}</select>
+        <select name="assignedToId" className="border rounded p-2"><option value="">Priskirta</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
         <input name="dueDate" type="date" className="border rounded p-2" />
         <select name="priority" className="border rounded p-2"><option value="">Prioritetas</option><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>URGENT</option></select>
         <button className="rounded bg-slate-900 text-white">Filtruoti</button>

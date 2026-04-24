@@ -1,5 +1,5 @@
+import { Priority, ProjectPartType } from '@prisma/client';
 import { redirect } from 'next/navigation';
-import { ProjectPartType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
@@ -14,8 +14,10 @@ const checklist = [
   ['OTHER', 'Kita']
 ] as const;
 
+const priorityValues: Priority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+
 export default async function NewProjectPage() {
-  const session = await requireAuth();
+  await requireAuth();
   const users = await prisma.user.findMany({ where: { active: true } });
 
   async function createProject(formData: FormData) {
@@ -28,6 +30,9 @@ export default async function NewProjectPage() {
 
     if (selectedParts.length < 1) throw new Error('Projektas turi turėti bent 1 dalį');
 
+    const rawPriority = String(formData.get('priority') ?? 'NORMAL');
+    const priority = priorityValues.includes(rawPriority as Priority) ? (rawPriority as Priority) : 'NORMAL';
+
     const count = await prisma.project.count();
     const project = await prisma.project.create({
       data: {
@@ -37,7 +42,7 @@ export default async function NewProjectPage() {
         clientName: String(formData.get('clientName')),
         clientEmail: String(formData.get('clientEmail')),
         dueDate: new Date(String(formData.get('dueDate'))),
-        priority: String(formData.get('priority')) as any,
+        priority,
         notes: String(formData.get('notes') ?? ''),
         createdById: current.userId,
         assignedManagerId: String(formData.get('assignedManagerId') || '') || null,

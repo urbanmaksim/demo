@@ -1,7 +1,11 @@
+import { Priority, TaskSourceType } from '@prisma/client';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+
+const priorityValues: Priority[] = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
+const sourceTypeValues: TaskSourceType[] = ['MANUAL', 'EMAIL_FORWARD', 'PROJECT'];
 
 export default async function NewTaskPage() {
   await requireAuth();
@@ -11,6 +15,14 @@ export default async function NewTaskPage() {
   async function createTask(formData: FormData) {
     'use server';
     const session = await requireAuth();
+    const rawPriority = String(formData.get('priority') ?? 'NORMAL');
+    const priority = priorityValues.includes(rawPriority as Priority) ? (rawPriority as Priority) : 'NORMAL';
+
+    const rawSourceType = String(formData.get('sourceType') ?? 'MANUAL');
+    const sourceType = sourceTypeValues.includes(rawSourceType as TaskSourceType)
+      ? (rawSourceType as TaskSourceType)
+      : 'MANUAL';
+
     const task = await prisma.task.create({
       data: {
         title: String(formData.get('title')),
@@ -18,9 +30,9 @@ export default async function NewTaskPage() {
         assignedToId: String(formData.get('assignedToId')),
         dueDate: String(formData.get('dueDate') || '') ? new Date(String(formData.get('dueDate'))) : null,
         reminderAt: String(formData.get('reminderAt') || '') ? new Date(String(formData.get('reminderAt'))) : null,
-        priority: String(formData.get('priority')) as any,
+        priority,
         projectId: String(formData.get('projectId') || '') || null,
-        sourceType: String(formData.get('sourceType') || 'MANUAL') as any,
+        sourceType,
         sourceEmailSubject: String(formData.get('sourceEmailSubject') || ''),
         sourceEmailFrom: String(formData.get('sourceEmailFrom') || ''),
         sourceEmailReceivedAt: String(formData.get('sourceEmailReceivedAt') || '') ? new Date(String(formData.get('sourceEmailReceivedAt'))) : null,
@@ -37,11 +49,11 @@ export default async function NewTaskPage() {
       <div className="card grid md:grid-cols-2 gap-3">
         <input name="title" required placeholder="Pavadinimas" className="border rounded p-2 md:col-span-2" />
         <textarea name="description" placeholder="Aprašymas" className="border rounded p-2 md:col-span-2" />
-        <select name="assignedToId" className="border rounded p-2" required>{users.map((u)=><option key={u.id} value={u.id}>{u.name}</option>)}</select>
+        <select name="assignedToId" className="border rounded p-2" required>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
         <select name="priority" className="border rounded p-2"><option>NORMAL</option><option>LOW</option><option>HIGH</option><option>URGENT</option></select>
         <input type="date" name="dueDate" className="border rounded p-2" />
         <input type="datetime-local" name="reminderAt" className="border rounded p-2" />
-        <select name="projectId" className="border rounded p-2"><option value="">(be projekto)</option>{projects.map((p)=><option key={p.id} value={p.id}>{p.projectNumber} {p.title}</option>)}</select>
+        <select name="projectId" className="border rounded p-2"><option value="">(be projekto)</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.projectNumber} {p.title}</option>)}</select>
         <select name="sourceType" className="border rounded p-2"><option>MANUAL</option><option>EMAIL_FORWARD</option><option>PROJECT</option></select>
         <input name="sourceEmailSubject" placeholder="El. laiško tema" className="border rounded p-2" />
         <input name="sourceEmailFrom" placeholder="El. laiško siuntėjas" className="border rounded p-2" />
