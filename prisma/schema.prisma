@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  ESTIMATOR
+  VIEWER
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ProjectStatus {
+  NEW
+  IN_REVIEW
+  IN_PROGRESS
+  WAITING
+  DONE
+  OFFER_SENT
+  WON
+  LOST
+  CANCELLED
+}
+
+enum ProjectPartType {
+  FIRE
+  SECURITY
+  CCTV
+  ACCESS_CONTROL
+  NETWORK
+  INTERCOM
+  OTHER
+}
+
+enum ProjectPartStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+  BLOCKED
+}
+
+enum TaskSourceType {
+  MANUAL
+  EMAIL_FORWARD
+  PROJECT
+}
+
+enum TaskStatus {
+  NEW
+  IN_PROGRESS
+  WAITING
+  DONE
+  CANCELLED
+}
+
+enum CommentEntityType {
+  PROJECT
+  PROJECT_PART
+  TASK
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id                     String         @id @default(cuid())
+  name                   String
+  email                  String         @unique
+  passwordHash           String
+  role                   Role
+  active                 Boolean        @default(true)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  createdProjects        Project[]      @relation("ProjectCreatedBy")
+  managedProjects        Project[]      @relation("ProjectAssignedManager")
+  assignedProjectParts   ProjectPart[]  @relation("ProjectPartAssigned")
+  assignedTasks          Task[]         @relation("TaskAssignedTo")
+  createdTasks           Task[]         @relation("TaskCreatedBy")
+  comments               Comment[]
+  timeEntries            TimeEntry[]
+  auditLogs              AuditLog[]
+}
+
+model Project {
+  id                 String         @id @default(cuid())
+  projectNumber      String         @unique
+  title              String
+  objectAddress      String
+  clientName         String
+  clientEmail        String
+  sourceEmailSubject String?
+  receivedAt         DateTime       @default(now())
+  dueDate            DateTime
+  priority           Priority       @default(NORMAL)
+  status             ProjectStatus  @default(NEW)
+  createdById        String
+  assignedManagerId  String?
+  notes              String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  createdBy          User           @relation("ProjectCreatedBy", fields: [createdById], references: [id])
+  assignedManager    User?          @relation("ProjectAssignedManager", fields: [assignedManagerId], references: [id])
+  projectParts       ProjectPart[]
+  tasks              Task[]
+}
+
+model ProjectPart {
+  id             String            @id @default(cuid())
+  projectId      String
+  type           ProjectPartType
+  title          String
+  assignedToId   String?
+  status         ProjectPartStatus @default(NOT_STARTED)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  estimatedHours Float?
+  actualMinutes  Int               @default(0)
+  reminderAt     DateTime?
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo     User?             @relation("ProjectPartAssigned", fields: [assignedToId], references: [id])
+  timeEntries    TimeEntry[]
+}
+
+model Task {
+  id                    String         @id @default(cuid())
+  title                 String
+  description           String?
+  sourceType            TaskSourceType @default(MANUAL)
+  projectId             String?
+  assignedToId          String
+  createdById           String
+  priority              Priority       @default(NORMAL)
+  status                TaskStatus     @default(NEW)
+  dueDate               DateTime?
+  reminderAt            DateTime?
+  completedAt           DateTime?
+  sourceEmailFrom       String?
+  sourceEmailSubject    String?
+  sourceEmailReceivedAt DateTime?
+  notes                 String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  project               Project?       @relation(fields: [projectId], references: [id])
+  assignedTo            User           @relation("TaskAssignedTo", fields: [assignedToId], references: [id])
+  createdBy             User           @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  timeEntries           TimeEntry[]
+}
+
+model Comment {
+  id         String            @id @default(cuid())
+  entityType CommentEntityType
+  entityId   String
+  authorId   String
+  body       String
+  createdAt  DateTime          @default(now())
+  author     User              @relation(fields: [authorId], references: [id])
+}
+
+model TimeEntry {
+  id             String    @id @default(cuid())
+  userId         String
+  projectId      String?
+  projectPartId  String?
+  taskId         String?
+  startedAt      DateTime
+  stoppedAt      DateTime?
+  durationMinutes Int      @default(0)
+  note           String?
+  user           User      @relation(fields: [userId], references: [id])
+  projectPart    ProjectPart? @relation(fields: [projectPartId], references: [id])
+  task           Task?     @relation(fields: [taskId], references: [id])
+}
+
+model Reminder {
+  id         String         @id @default(cuid())
+  entityType CommentEntityType
+  entityId   String
+  remindAt   DateTime
+  emailTo    String
+  sentAt     DateTime?
+  status     ReminderStatus @default(PENDING)
+  createdAt  DateTime       @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  action     String
+  entityType String
+  entityId   String
+  oldValue   Json?
+  newValue   Json?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+}
